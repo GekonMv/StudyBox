@@ -1,0 +1,28 @@
+{
+  "app_title": "Příprava na zkoušku",
+  "app_subtitle": "Interaktivní studijní portál a AI simulátor",
+  "institution": "Můj obor / Kurz",
+  "exam_context": "ústní zkoušky nebo zápočtového testu z daného předmětu",
+  "language": "cs-CZ",
+  "accent_color": "#e83c46",
+  "accent_color_hover": "#c92f38",
+  "simulation": {
+    "max_topics": 3,
+    "max_turns_per_topic": 3,
+    "session_api_limit": 20,
+    "gemini_model": "gemini-flash-latest"
+  },
+  "disclaimer": "Tento nástroj slouží výhradně jako podpůrná opakovací pomůcka. Obsah generovaný za asistence AI může obsahovat nepřesnosti a nenahrazuje oficiální studijní materiály.",
+  "groups": [
+    {
+      "name": "Okruh / Kategorie 1",
+      "subjects": [
+        {
+          "id": "ukazkovy_predmet",
+          "name": "Ukázkový předmět",
+          "description": "Ukázka struktury dat, kartiček, kvízu a AI zkoušení."
+        }
+      ]
+    }
+  ]
+}
