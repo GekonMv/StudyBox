@@ -66,67 +66,47 @@ foreach ($config['groups'] as $group) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Simulace – <?= htmlspecialchars($config['app_title']) ?></title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = { darkMode: 'class' };
-        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        }
-    </script>
-    <link rel="stylesheet" href="style.css?v=1">
-    <?= getAccentStyleTag($config) ?>
-    <style>
-        .chat-container { scroll-behavior: smooth; }
-        .bubble-ai { background-color: var(--card-bg); border-left: 4px solid var(--accent); color: var(--text-main); }
-        .bubble-user { background-color: var(--accent-light); border-right: 4px solid var(--accent); color: var(--text-main); }
-        .mic-active {
-            animation: pulse-mic 1.5s infinite;
-            background-color: #ef4444 !important;
-            color: white !important;
-            border-color: #ef4444 !important;
-        }
-        @keyframes pulse-mic {
-            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
-            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-        }
-    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <?= renderThemeInitScript($config) ?>
 </head>
-<body class="font-sans min-h-screen flex flex-col">
-    <nav class="app-header shadow-lg sticky top-0 z-50 px-4 py-3 shrink-0">
-        <div class="max-w-7xl mx-auto flex justify-between items-center">
-            <a href="index.php" class="font-bold text-lg md:text-xl hover:underline text-white flex items-center gap-2">
-                <span>← Zpět na rozcestník</span>
-            </a>
-            <button onclick="toggleDarkMode()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition-colors" title="Přepnout tmavý (D) / světlý (L) režim">
-                <span id="theme-label">L</span>
-            </button>
+<body class="d-flex flex-column min-vh-100">
+
+    <header class="site-header sticky-top py-3">
+        <div class="container" style="max-width: 1140px;">
+            <div class="d-flex justify-content-between align-items-center gap-3">
+                <div class="min-w-0">
+                    <a href="index.php" class="small opacity-75 d-block">&larr; Zpět na rozcestník</a>
+                    <div class="site-title fs-5 text-truncate">AI Simulace zkoušky</div>
+                </div>
+                <?= renderSettingsGearWidget() ?>
+            </div>
         </div>
-    </nav>
-    
-    <main id="main-wrapper" class="max-w-4xl w-full mx-auto p-4 flex-grow flex flex-col transition-all duration-300">
+    </header>
+
+    <main id="main-wrapper" class="container py-4 flex-grow-1" style="max-width: 960px;">
         <?php if (empty($availableData)): ?>
-            <div class="app-card p-8 rounded-xl shadow-xl text-rose-500 font-bold mt-8 text-center">
+            <div class="note-box accent-text fw-bold text-center">
                 Nebyla nalezena žádná témata (oral_exam ani overview) v souborech data.json.
             </div>
         <?php else: ?>
-        
+
             <!-- NASTAVENÍ ZKOUŠKY -->
-            <div id="setup-container" class="app-card p-6 md:p-8 rounded-xl shadow-xl my-4">
-                <h2 class="text-2xl md:text-3xl font-black mb-6 text-center section-title">Nastavení AI simulace</h2>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
-                    <div>
-                        <label class="block font-bold mb-2 text-sm uppercase tracking-wider opacity-80">Osobnost zkoušejícího:</label>
-                        <select id="sel-osobnost" class="w-full p-3 rounded-lg app-input">
+            <section id="setup-container" class="panel-box">
+                <div class="section-kicker">Konfigurace</div>
+                <h1 class="section-heading">Nastavení AI zkoušejícího</h1>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label for="sel-osobnost" class="small fw-bold d-block mb-1">Osobnost zkoušejícího</label>
+                        <select id="sel-osobnost" class="form-select app-select">
                             <option value="Přátelský, podporující, hledá, co student ví, a pomáhá navést na správnou cestu.">Přátelský pedagog</option>
                             <option value="Neutrální, věcný, profesionální, stručný." selected>Neutrální zkoušející</option>
                             <option value="Velmi přísný detailista, chytá za slovo, nekompromisní, upozorňuje na každou chybu.">Přísný drtič</option>
                         </select>
                     </div>
-                    <div>
-                        <label class="block font-bold mb-2 text-sm uppercase tracking-wider opacity-80">Obtížnost hodnocení:</label>
-                        <select id="sel-obtiznost" class="w-full p-3 rounded-lg app-input">
+                    <div class="col-md-6">
+                        <label for="sel-obtiznost" class="small fw-bold d-block mb-1">Obtížnost hodnocení</label>
+                        <select id="sel-obtiznost" class="form-select app-select">
                             <option value="Mírná (stačí obecné pochopení problematiky)">Mírná (Základ)</option>
                             <option value="Standardní (vyžaduje dobré pochopení a základní pojmy)" selected>Standardní</option>
                             <option value="Vysoká (vyžaduje absolutní expertízu, přesné názvosloví a praktické detaily)">Vysoká (Expertní úroveň)</option>
@@ -134,128 +114,128 @@ foreach ($config['groups'] as $group) {
                     </div>
                 </div>
 
-                <!-- Volitelná nápověda + Časomíra -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 p-4 rounded-lg app-card-alt">
-                    <label class="flex items-center gap-3 cursor-pointer">
-                        <input type="checkbox" id="opt-help" class="w-4 h-4 accent-[color:var(--accent)]">
-                        <span class="text-sm font-medium">
-                            <strong>Povolit nápovědu</strong>
-                            <span class="block text-xs opacity-70">Boční panel s materiály předmětu</span>
-                        </span>
-                    </label>
-                    <div class="flex items-center justify-between gap-3">
-                        <label class="flex items-center gap-3 cursor-pointer">
-                            <input type="checkbox" id="opt-timer" onchange="document.getElementById('opt-timer-mins').disabled = !this.checked" class="w-4 h-4 accent-[color:var(--accent)]">
-                            <span class="text-sm font-medium">
-                                <strong>Časomíra</strong>
-                                <span class="block text-xs opacity-70">Odpočet na každé téma</span>
-                            </span>
-                        </label>
-                        <select id="opt-timer-mins" disabled class="p-2 rounded-lg app-input text-sm disabled:opacity-40">
-                            <option value="5">5 min</option>
-                            <option value="10" selected>10 min</option>
-                            <option value="15">15 min</option>
-                        </select>
+                <!-- Doplňkové volby: Nápověda + Časomíra -->
+                <div class="note-box mb-4">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-6">
+                            <label class="d-flex align-items-start gap-2 small" style="cursor: pointer;">
+                                <input type="checkbox" id="opt-help" class="mt-1">
+                                <span>
+                                    <strong>Povolit nápovědu</strong><br>
+                                    <span class="muted-text">Boční panel s materiály aktuálního předmětu</span>
+                                </span>
+                            </label>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-center justify-content-between gap-2">
+                            <label class="d-flex align-items-start gap-2 small" style="cursor: pointer;">
+                                <input type="checkbox" id="opt-timer" onchange="document.getElementById('opt-timer-mins').disabled = !this.checked" class="mt-1">
+                                <span>
+                                    <strong>Časomíra</strong><br>
+                                    <span class="muted-text">Odpočet na každé téma</span>
+                                </span>
+                            </label>
+                            <select id="opt-timer-mins" disabled class="form-select form-select-sm app-select" style="width: auto;">
+                                <option value="5">5 min</option>
+                                <option value="10" selected>10 min</option>
+                                <option value="15">15 min</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
                 <!-- Výběr předmětů -->
-                <div class="mb-8">
-                    <div class="flex justify-between items-center mb-3">
-                        <label class="font-bold text-sm uppercase tracking-wider opacity-80">
-                            Předměty pro vlastní výběr (<span id="selected-count" class="text-[color:var(--accent)]">0</span> / <?= $maxTopics ?>):
-                        </label>
-                        <button type="button" onclick="clearSubjects()" class="text-xs font-bold text-[color:var(--accent)] hover:underline">Zrušit výběr</button>
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="small fw-bold">Předměty pro vlastní výběr (<span id="selected-count" class="accent-text">0</span> / <?= $maxTopics ?>)</span>
+                        <button type="button" onclick="clearSubjects()" class="btn-subtle btn-sm py-0">Zrušit výběr</button>
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-<?= min(3, max(1, count($config['groups']))) ?> gap-4">
+                    <?php
+                        $gCol = count($config['groups']) === 1 ? 'col-12' : (count($config['groups']) === 2 ? 'col-md-6' : 'col-md-4');
+                    ?>
+                    <div class="row g-3">
                         <?php foreach ($config['groups'] as $group): ?>
-                            <div class="p-4 rounded-lg app-card-alt">
-                                <h3 class="font-bold text-sm mb-3 text-[color:var(--accent)]"><?= htmlspecialchars($group['name'] ?? 'Předměty') ?></h3>
-                                <div class="space-y-2">
-                                    <?php foreach (($group['subjects'] ?? []) as $subj): ?>
-                                        <?php $kod = $subj['id'] ?? ''; $isAvail = isset($availableData[$kod]); ?>
-                                        <label class="flex items-start gap-2 text-sm <?= $isAvail ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed' ?>">
-                                            <input type="checkbox" name="subject_cb" value="<?= htmlspecialchars($kod) ?>" onchange="updateSubjectLimit()" class="mt-1 accent-[color:var(--accent)]" <?= $isAvail ? '' : 'disabled data-unavailable="1"' ?>>
-                                            <span>
-                                                <strong><?= htmlspecialchars($subj['name'] ?? $kod) ?></strong>
-                                                <?php if ($isAvail && $availableData[$kod]['has_rubric']): ?>
-                                                    <span class="inline-block ml-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold">AI+</span>
-                                                <?php endif; ?>
-                                            </span>
-                                        </label>
-                                    <?php endforeach; ?>
+                            <div class="<?= $gCol ?>">
+                                <div class="note-box h-100">
+                                    <div class="section-kicker mb-2"><?= htmlspecialchars($group['name'] ?? 'Předměty') ?></div>
+                                    <div class="d-flex flex-column gap-2">
+                                        <?php foreach (($group['subjects'] ?? []) as $subj): ?>
+                                            <?php $kod = $subj['id'] ?? ''; $isAvail = isset($availableData[$kod]); ?>
+                                            <label class="d-flex align-items-start gap-2 small <?= $isAvail ? '' : 'opacity-50' ?>" style="<?= $isAvail ? 'cursor:pointer;' : 'cursor:not-allowed;' ?>">
+                                                <input type="checkbox" name="subject_cb" value="<?= htmlspecialchars($kod) ?>" onchange="updateSubjectLimit()" class="mt-1" <?= $isAvail ? '' : 'disabled data-unavailable="1"' ?>>
+                                                <span>
+                                                    <strong><?= htmlspecialchars($subj['name'] ?? $kod) ?></strong>
+                                                    <?php if ($isAvail && $availableData[$kod]['has_rubric']): ?>
+                                                        <span class="badge-ai-plus ms-1" title="Obsahuje rozšířenou osnovu oral_exam">AI+</span>
+                                                    <?php endif; ?>
+                                                </span>
+                                            </label>
+                                        <?php endforeach; ?>
+                                    </div>
                                 </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <button onclick="startExam('random')" class="w-full btn-primary font-bold py-4 px-6 rounded-lg shadow-lg text-lg flex flex-col items-center justify-center">
-                        <span>Náhodná simulace</span>
-                        <span class="text-xs font-normal opacity-90 mt-1">Vylosuje až <?= $maxTopics ?> témata napříč dostupnými okruhy</span>
-                    </button>
-                    <button onclick="startExam('custom')" class="w-full btn-secondary font-bold py-4 px-6 rounded-lg shadow-lg text-lg flex flex-col items-center justify-center border border-slate-600">
-                        <span>Procvičit vybrané</span>
-                        <span class="text-xs font-normal opacity-80 mt-1">1 téma z každého zaškrtnutého předmětu</span>
-                    </button>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <button onclick="startExam('random')" class="btn-accent w-100 py-3">
+                            Náhodná simulace<br>
+                            <small class="fw-normal opacity-75">Vylosuje až <?= $maxTopics ?> témata napříč dostupnými okruhy</small>
+                        </button>
+                    </div>
+                    <div class="col-md-6">
+                        <button onclick="startExam('custom')" class="btn-subtle w-100 py-3">
+                            Procvičit vybrané předměty<br>
+                            <small class="fw-normal muted-text">1 téma z každého zaškrtnutého předmětu</small>
+                        </button>
+                    </div>
                 </div>
-            </div>
+            </section>
 
             <!-- CHAT + BOČNÍ NÁPOVĚDA -->
-            <div id="exam-layout" class="hidden flex-col lg:flex-row gap-4 h-[calc(100vh-105px)]">
-                <div id="exam-container" class="flex flex-col flex-1 h-full app-card rounded-xl shadow-xl overflow-hidden">
-                    <div class="app-card-alt border-b border-[color:var(--border-col)] p-4 flex flex-wrap justify-between items-center gap-2 shrink-0">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 bg-[color:var(--accent)] rounded-full flex items-center justify-center text-white font-bold shrink-0">AI</div>
-                            <div>
-                                <div class="font-bold leading-tight">Zkoušející</div>
-                                <div class="text-xs opacity-70" id="progress-indicator">Téma 1</div>
-                            </div>
+            <div id="exam-layout" class="row g-4 d-none">
+                <div id="chat-col" class="col-12">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div>
+                            <div class="section-kicker mb-0" id="progress-indicator">Téma 1</div>
+                            <div class="fw-bold">Zkoušející &middot; <span id="subject-badge" class="accent-text">...</span></div>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <span id="timer-display" class="hidden text-sm font-mono font-bold px-3 py-1 rounded-full border border-[color:var(--border-col)]">10:00</span>
-                            <button id="help-toggle-btn" onclick="toggleHelpAside()" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg btn-outline">Nápověda</button>
-                            <span class="text-xs font-bold text-white bg-[color:var(--accent)] px-3 py-1 rounded-full" id="subject-badge">...</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span id="timer-display" class="timer-badge d-none">10:00</span>
+                            <button id="help-toggle-btn" onclick="toggleHelpAside()" class="btn-subtle btn-sm d-none">Nápověda</button>
                         </div>
                     </div>
 
-                    <div id="chat-history" class="chat-container flex-grow overflow-y-auto p-4 flex flex-col gap-4 custom-scrollbar" style="background-color: var(--page-bg);"></div>
+                    <div id="chat-history" class="chat-log"></div>
 
-                    <div id="chat-input-area" class="border-t border-[color:var(--border-col)] p-4 shrink-0" style="background-color: var(--card-bg);">
-                        <div class="flex gap-2">
-                            <button id="mic-btn" onclick="toggleDictation()" class="p-3 rounded-lg app-input hover:opacity-80 flex items-center justify-center shrink-0" title="Diktovat hlasem">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-                            </button>
-                            <textarea id="student-answer" rows="2" class="flex-grow p-3 rounded-lg app-input resize-none" placeholder="Napiš nebo nadiktuj svou odpověď... (Enter odešle)"></textarea>
-                            <button id="submit-btn" onclick="submitAnswer()" class="px-5 md:px-6 btn-primary font-bold rounded-lg shadow-md shrink-0">Odeslat</button>
+                    <div id="chat-input-area" class="pt-3">
+                        <div class="d-flex gap-2">
+                            <button id="mic-btn" onclick="toggleDictation()" class="btn-subtle btn-mic" title="Diktovat hlasem (Chrome/Edge)">Mic</button>
+                            <textarea id="student-answer" rows="2" class="form-control app-input" placeholder="Napiš nebo nadiktuj svou odpověď... (Enter odešle)"></textarea>
+                            <button id="submit-btn" onclick="submitAnswer()" class="btn-accent">Odeslat</button>
                         </div>
                     </div>
                 </div>
 
-                <aside id="help-aside" class="hidden flex-col w-full lg:w-[45%] h-full app-card rounded-xl shadow-xl overflow-hidden shrink-0">
-                    <div class="app-card-alt border-b border-[color:var(--border-col)] px-4 py-3 flex justify-between items-center shrink-0">
-                        <span class="font-bold text-sm">Nápověda – <span id="help-subject-title">...</span></span>
-                        <button onclick="toggleHelpAside()" class="text-xs font-bold px-2.5 py-1 rounded bg-rose-500/15 text-rose-500 hover:bg-rose-500/25">Zavřít</button>
+                <aside id="help-aside" class="col-lg-5 d-none">
+                    <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                        <span class="small fw-bold">Nápověda – <span id="help-subject-title">...</span></span>
+                        <button onclick="toggleHelpAside()" class="btn-subtle btn-sm py-0">Zavřít</button>
                     </div>
-                    <iframe id="help-iframe" src="about:blank" class="w-full flex-grow border-0 bg-white"></iframe>
+                    <iframe id="help-iframe" src="about:blank" class="w-100 border-0 bg-white" style="height: 520px;"></iframe>
                 </aside>
             </div>
+
         <?php endif; ?>
     </main>
 
-    <script>
-        function updateThemeLabel() {
-            const isDark = document.documentElement.classList.contains('dark');
-            document.getElementById('theme-label').innerText = isDark ? 'D' : 'L';
-        }
-        function toggleDarkMode() {
-            document.documentElement.classList.toggle('dark');
-            localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-            updateThemeLabel();
-        }
-        updateThemeLabel();
+    <footer class="site-footer py-3 text-center">
+        <div class="container"><?= htmlspecialchars($config['footer_text'] ?: $config['app_title']) ?></div>
+    </footer>
 
+    <script src="theme.js?v=2"></script>
+    <script>
         const MAX_SUBJECTS = <?= $maxTopics ?>;
         const SPEECH_LANG = <?= json_encode($speechLang) ?>;
         const allSubjectsData = <?= json_encode($availableData, JSON_UNESCAPED_UNICODE) ?>;
@@ -264,11 +244,11 @@ foreach ($config['groups'] as $group) {
         function updateSubjectLimit() {
             const allCbs = Array.from(document.querySelectorAll('input[name="subject_cb"]:not([data-unavailable="1"])'));
             const checkedCount = allCbs.filter(cb => cb.checked).length;
-            document.getElementById('selected-count').innerText = checkedCount;
+            document.getElementById('selected-count').textContent = checkedCount;
             allCbs.forEach(cb => {
                 if (!cb.checked) {
                     cb.disabled = checkedCount >= MAX_SUBJECTS;
-                    cb.closest('label').classList.toggle('opacity-40', checkedCount >= MAX_SUBJECTS);
+                    cb.closest('label').classList.toggle('opacity-50', checkedCount >= MAX_SUBJECTS);
                 }
             });
         }
@@ -298,13 +278,11 @@ foreach ($config['groups'] as $group) {
 
             if (mode === 'random') {
                 if (allList.length === 1) {
-                    // Režim jednoho předmětu: vybere až MAX_SUBJECTS různých témat z tohoto jednoho předmětu
                     const subj = allList[0];
                     shuffle(subj.topics).slice(0, MAX_SUBJECTS).forEach(t => {
                         examQueue.push({ ...t, predmet: subj.kod, nazev: subj.nazev, okruh: subj.okruh });
                     });
                 } else {
-                    // Více skupin / předmětů: zkusí 1 z každé skupiny, zbytek doplní náhodně do MAX_SUBJECTS
                     const usedKods = new Set();
                     groupNames.forEach(g => {
                         if (examQueue.length >= MAX_SUBJECTS) return;
@@ -336,13 +314,10 @@ foreach ($config['groups'] as $group) {
                 });
             }
 
-            document.getElementById('setup-container').classList.add('hidden');
-            const layout = document.getElementById('exam-layout');
-            layout.classList.remove('hidden');
-            layout.classList.add('flex');
-
-            if (helpEnabled) document.getElementById('help-toggle-btn').classList.remove('hidden');
-            if (timerEnabled) document.getElementById('timer-display').classList.remove('hidden');
+            document.getElementById('setup-container').classList.add('d-none');
+            document.getElementById('exam-layout').classList.remove('d-none');
+            if (helpEnabled) document.getElementById('help-toggle-btn').classList.remove('d-none');
+            if (timerEnabled) document.getElementById('timer-display').classList.remove('d-none');
 
             currentIndex = 0;
             startTopic();
@@ -358,7 +333,7 @@ foreach ($config['groups'] as $group) {
                 updateTimerUI();
                 if (secondsLeft <= 0) {
                     clearInterval(timerInterval);
-                    appendMessage('ai', `<span class="text-rose-500 font-bold">Čas na toto téma vypršel!</span> Dokonči prosím svou poslední odpověď.`);
+                    appendMessage('ai', `<strong class="accent-text">Čas na toto téma vypršel!</strong> Dokonči prosím svou poslední odpověď.`);
                 }
             }, 1000);
         }
@@ -367,28 +342,26 @@ foreach ($config['groups'] as $group) {
             const el = document.getElementById('timer-display');
             const m = Math.floor(Math.max(0, secondsLeft) / 60);
             const s = Math.max(0, secondsLeft) % 60;
-            el.innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-            el.classList.toggle('text-rose-500', secondsLeft <= 60);
-            el.classList.toggle('border-rose-500', secondsLeft <= 60);
-            el.classList.toggle('animate-pulse', secondsLeft <= 60);
+            el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            el.classList.toggle('is-urgent', secondsLeft <= 60);
         }
 
         function toggleHelpAside() {
             const aside = document.getElementById('help-aside');
-            const mainWrapper = document.getElementById('main-wrapper');
-            const isHidden = aside.classList.contains('hidden');
-            aside.classList.toggle('hidden', !isHidden);
-            aside.classList.toggle('flex', isHidden);
-            mainWrapper.classList.toggle('max-w-4xl', !isHidden);
-            mainWrapper.classList.toggle('max-w-7xl', isHidden);
-            if (isHidden) loadHelpIframe();
+            const chatCol = document.getElementById('chat-col');
+            const mainWrap = document.getElementById('main-wrapper');
+            const open = aside.classList.contains('d-none');
+            aside.classList.toggle('d-none', !open);
+            chatCol.className = open ? 'col-lg-7' : 'col-12';
+            mainWrap.style.maxWidth = open ? '1140px' : '960px';
+            if (open) loadHelpIframe();
         }
         function loadHelpIframe() {
             if (!helpEnabled || currentIndex >= examQueue.length) return;
             const item = examQueue[currentIndex];
             const iframe = document.getElementById('help-iframe');
             const targetUrl = `predmet.php?id=${encodeURIComponent(item.predmet)}`;
-            document.getElementById('help-subject-title').innerText = item.nazev;
+            document.getElementById('help-subject-title').textContent = item.nazev;
             if (!iframe.src.endsWith(targetUrl)) iframe.src = targetUrl;
         }
 
@@ -396,14 +369,14 @@ foreach ($config['groups'] as $group) {
             const item = examQueue[currentIndex];
             currentTurn = 0;
             topicHistory = [];
-            document.getElementById('progress-indicator').innerText = `Téma ${currentIndex + 1} z ${examQueue.length} (${item.okruh})`;
-            document.getElementById('subject-badge').innerText = item.nazev;
 
-            if (helpEnabled && !document.getElementById('help-aside').classList.contains('hidden')) loadHelpIframe();
+            document.getElementById('progress-indicator').textContent = `Téma ${currentIndex + 1} z ${examQueue.length} (${item.okruh})`;
+            document.getElementById('subject-badge').textContent = item.nazev;
+            if (helpEnabled && !document.getElementById('help-aside').classList.contains('d-none')) loadHelpIframe();
 
             const intro = `Vylosoval/a jste si téma z předmětu ${item.nazev}: "${item.topic}". Prosím, představte toto téma vlastními slovy a uveďte hlavní principy.`;
             topicHistory.push({ role: 'ai', text: intro });
-            appendMessage('ai', `<strong>Téma ${currentIndex + 1} (${item.nazev}):</strong><br>${item.topic}<br><br>Prosím, představte toto téma vlastními slovy a uveďte hlavní principy.`);
+            appendMessage('ai', `<strong>Téma ${currentIndex + 1} (${item.nazev}): ${item.topic}</strong><br>Prosím, představte toto téma vlastními slovy a uveďte hlavní principy.`);
 
             answerInput.disabled = false;
             document.getElementById('submit-btn').disabled = false;
@@ -412,13 +385,11 @@ foreach ($config['groups'] as $group) {
         }
 
         function appendMessage(sender, htmlText) {
-            const wrapper = document.createElement('div');
-            wrapper.className = `flex w-full ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
-            const bubble = document.createElement('div');
-            bubble.className = `p-4 shadow-sm max-w-[85%] text-sm md:text-base leading-relaxed ${sender === 'user' ? 'bubble-user rounded-bl-2xl rounded-tr-2xl rounded-tl-2xl' : 'bubble-ai rounded-br-2xl rounded-tr-2xl rounded-tl-2xl'}`;
-            bubble.innerHTML = htmlText.replace(/\n/g, '<br>');
-            wrapper.appendChild(bubble);
-            chatHistory.appendChild(wrapper);
+            const box = document.createElement('div');
+            box.className = 'chat-msg ' + (sender === 'user' ? 'chat-msg-user' : 'chat-msg-ai');
+            const roleLabel = sender === 'user' ? 'Student' : 'Zkoušející';
+            box.innerHTML = `<div class="chat-role">${roleLabel}</div><div>${htmlText.replace(/\n/g, '<br>')}</div>`;
+            chatHistory.appendChild(box);
             chatHistory.scrollTop = chatHistory.scrollHeight;
         }
 
@@ -435,11 +406,11 @@ foreach ($config['groups'] as $group) {
             document.getElementById('submit-btn').disabled = true;
 
             const loadingId = 'loading-' + Date.now();
-            const wrapper = document.createElement('div');
-            wrapper.id = loadingId;
-            wrapper.className = 'flex w-full justify-start';
-            wrapper.innerHTML = `<div class="p-4 shadow-sm bubble-ai rounded-br-2xl rounded-tr-2xl rounded-tl-2xl italic opacity-70 flex gap-2 items-center"><div class="w-2 h-2 bg-current rounded-full animate-bounce"></div><div class="w-2 h-2 bg-current rounded-full animate-bounce" style="animation-delay:0.2s"></div><div class="w-2 h-2 bg-current rounded-full animate-bounce" style="animation-delay:0.4s"></div></div>`;
-            chatHistory.appendChild(wrapper);
+            const loadingEl = document.createElement('div');
+            loadingEl.id = loadingId;
+            loadingEl.className = 'chat-msg chat-msg-ai muted-text fst-italic';
+            loadingEl.innerHTML = `<div class="chat-role">Zkoušející</div><div>Hodnotím odpověď...</div>`;
+            chatHistory.appendChild(loadingEl);
             chatHistory.scrollTop = chatHistory.scrollHeight;
 
             const item = examQueue[currentIndex];
@@ -464,7 +435,7 @@ foreach ($config['groups'] as $group) {
                 document.getElementById(loadingId)?.remove();
 
                 if (data.error) {
-                    appendMessage('ai', `<span class="text-rose-500 font-bold">Chyba:</span> ${data.error}`);
+                    appendMessage('ai', `<strong class="accent-text">Chyba:</strong> ${data.error}`);
                     currentTurn--; topicHistory.pop();
                     answerInput.disabled = false; document.getElementById('submit-btn').disabled = false;
                     return;
@@ -479,11 +450,11 @@ foreach ($config['groups'] as $group) {
                     if (currentIndex >= examQueue.length) {
                         setTimeout(() => {
                             appendMessage('ai', "<strong>Zkouška je u konce! Děkujeme za vaše odpovědi.</strong>");
-                            document.getElementById('chat-input-area').innerHTML = `<div class="text-center w-full py-2"><a href="simulace.php?start=1" class="btn-primary font-bold py-3 px-8 rounded-lg shadow inline-block">Začít novou zkoušku</a></div>`;
+                            document.getElementById('chat-input-area').innerHTML = `<div class="text-center py-2"><a href="simulace.php?start=1" class="btn-accent">Začít novou zkoušku</a></div>`;
                         }, 900);
                     } else {
                         setTimeout(() => {
-                            appendMessage('ai', "<hr class='my-2 opacity-30'><em>Přecházíme k dalšímu tématu...</em>");
+                            appendMessage('ai', "<em>Přecházíme k dalšímu tématu...</em>");
                             setTimeout(startTopic, 900);
                         }, 1100);
                     }
@@ -498,6 +469,7 @@ foreach ($config['groups'] as $group) {
             }
         }
 
+        // Web Speech API diktování
         let recognition = null, isRecording = false;
         if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -519,7 +491,7 @@ foreach ($config['groups'] as $group) {
             recognition.onend = () => { if (isRecording) recognition.start(); };
         }
         function toggleDictation() {
-            if (!recognition) return alert("Tvůj prohlížeč nepodporuje diktování. Použij Chrome nebo Edge.");
+            if (!recognition) return alert("Tvůj prohlížeč nepodporuje diktování. Použij Google Chrome nebo Microsoft Edge.");
             isRecording ? stopDictation() : startDictation();
         }
         function startDictation() {

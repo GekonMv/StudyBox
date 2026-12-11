@@ -1,11 +1,12 @@
 {
-  "app_title": "Příprava na zkoušku",
+  "app_title": "ExamKit – Příprava na zkoušku",
   "app_subtitle": "Interaktivní studijní portál a AI simulátor",
   "institution": "Můj obor / Kurz",
   "exam_context": "ústní zkoušky nebo zápočtového testu z daného předmětu",
   "language": "cs-CZ",
-  "accent_color": "#e83c46",
-  "accent_color_hover": "#c92f38",
+  "default_style": "editorial",
+  "accent_color": "#cc2936",
+  "footer_text": "ExamKit",
   "simulation": {
     "max_topics": 3,
     "max_turns_per_topic": 3,
@@ -20,7 +21,7 @@
         {
           "id": "ukazkovy_predmet",
           "name": "Ukázkový předmět",
-          "description": "Ukázka struktury dat, kartiček, kvízu a AI zkoušení."
+          "description": "Ukázka struktury dat, kartiček, kvízu, multimédií v content/ a AI zkoušení."
         }
       ]
     }

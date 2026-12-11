@@ -1,0 +1,58 @@
+{
+  "flashcards": [
+    {
+      "q": "Co je hlavní výhodou přenosné (portable) architektury?",
+      "a": "Oddělení kódu aplikace od dat a konfigurace – stačí upravit config.json a vložit složky s daty."
+    },
+    {
+      "q": "Proč se API klíč ukládá do api_config.php místo config.json?",
+      "a": "Soubor .json je veřejně čitelný přes prohlížeč, zatímco PHP soubor se vykonává na serveru a klíč neodhalí."
+    }
+  ],
+  "glossary": [
+    {
+      "term": "JSON",
+      "definition": "Textový formát pro výměnu a ukládání strukturovaných dat.",
+      "context": "Datová vrstva aplikace",
+      "origin": "JavaScript Object Notation"
+    }
+  ],
+  "overview": [
+    {
+      "topic": "Ukázkové téma: Jak funguje tento portál",
+      "summary": "Každý předmět má vlastní složku se souborem data.json a podsložkou materialy/ pro PDF skripta. Pokud do reference_file uvedeš název PDF včetně #page=X, zobrazí se přímo pod textem.",
+      "reference_file": ""
+    }
+  ],
+  "quiz": [
+    {
+      "qvestion": "Který soubor slouží k bezpečnému uložení Gemini API klíče?",
+      "zdroj_hlavni": "README.md",
+      "moznost1": "config.json",
+      "moznost2": "api_config.php",
+      "moznost3": "style.css",
+      "moznost4": "data.json",
+      "spravne_odpovedi": [
+        2
+      ]
+    }
+  ],
+  "oral_exam": [
+    {
+      "topic": "Princip oddělení konfigurace a dat v webových aplikacích",
+      "context_and_rubric": "Student by měl vysvětlit výhody oddělení aplikační logiky, konfigurace (config.json) a citlivých klíčů (api_config.php).",
+      "key_concepts": [
+        "Přenositelnost (portability)",
+        "Bezpečnost API klíčů na backendu",
+        "Konfigurační soubor vs. tvrdě zapsané hodnoty (hardcoding)"
+      ],
+      "practical_examples": [
+        "Nasazení stejné studijní aplikace pro jiný předmět pouhou výměnou JSON souborů."
+      ],
+      "typical_questions": [
+        "Co by se stalo, kdyby byl Gemini API klíč uložený přímo v JavaScriptu nebo config.json?",
+        "Jak aplikace pozná, které předměty má nabídnout v rozcestníku?"
+      ]
+    }
+  ]
+}

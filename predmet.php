@@ -5,10 +5,9 @@ $config = loadAppConfig();
 $id = isset($_GET['id']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['id']) : '';
 
 if (!$id || !is_dir(__DIR__ . '/' . $id)) {
-    die("<!DOCTYPE html><html lang='cs'><head><meta charset='UTF-8'><title>Chyba</title><script src='https://cdn.tailwindcss.com'></script><link rel='stylesheet' href='style.css?v=1'></head><body class='flex items-center justify-center min-h-screen'><div class='text-center'><h1 class='text-3xl font-bold mb-4'>Předmět nenalezen</h1><a href='index.php' class='text-[color:var(--accent)] font-bold hover:underline'>Zpět na přehled</a></div></body></html>");
+    die("<!DOCTYPE html><html lang='cs'><head><meta charset='UTF-8'><title>Chyba</title><link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css' rel='stylesheet'></head><body class='d-flex align-items-center justify-content-center min-vh-100'><div class='text-center'><h1 class='h3 fw-bold mb-3'>Předmět nenalezen</h1><a href='index.php' class='btn btn-danger'>Zpět na přehled</a></div></body></html>");
 }
 
-// Najdeme hezký název předmětu z configu, pokud existuje
 $subjectDisplayName = $id;
 foreach ($config['groups'] as $g) {
     foreach (($g['subjects'] ?? []) as $s) {
@@ -21,9 +20,9 @@ foreach ($config['groups'] as $g) {
 
 $subjectDir = __DIR__ . '/' . $id;
 $materialyDir = $subjectDir . '/materialy';
-$dataJsonPath = $subjectDir . '/data.json';
+$contentDir = $subjectDir . '/content';
 
-// Hromadné stažení ZIP
+// Hromadné stažení ZIP ze složky materialy/
 if (isset($_POST['download_zip'])) {
     $zipFile = tempnam(sys_get_temp_dir(), $id . '_materialy_zip');
     $zip = new ZipArchive();
@@ -47,292 +46,285 @@ if (isset($_POST['download_zip'])) {
     }
 }
 
-// Automatická detekce médií ve složce předmětu (video a audio)
+// Načtení multimédií ze složky <predmet>/content/
 $videoFiles = [];
 $audioFiles = [];
-$allRootFiles = array_diff(scandir($subjectDir), ['.', '..']);
-foreach ($allRootFiles as $f) {
-    if (!is_file($subjectDir . '/' . $f)) continue;
-    $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
-    if (in_array($ext, ['mp4', 'webm', 'ogv'])) $videoFiles[] = $f;
-    if (in_array($ext, ['mp3', 'm4a', 'wav', 'ogg'])) $audioFiles[] = $f;
+$imageFiles = [];
+$otherContentFiles = [];
+
+if (is_dir($contentDir)) {
+    $entries = array_diff(scandir($contentDir), ['.', '..']);
+    sort($entries, SORT_NATURAL | SORT_FLAG_CASE);
+    foreach ($entries as $f) {
+        if ($f === '.gitkeep' || $f === 'README.txt') continue;
+        if (!is_file($contentDir . '/' . $f)) continue;
+        $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
+        if (in_array($ext, ['mp4', 'webm', 'ogv', 'mov'])) {
+            $videoFiles[] = $f;
+        } elseif (in_array($ext, ['mp3', 'm4a', 'wav', 'ogg', 'flac'])) {
+            $audioFiles[] = $f;
+        } elseif (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'])) {
+            $imageFiles[] = $f;
+        } else {
+            $otherContentFiles[] = $f;
+        }
+    }
 }
-$hasMedia = !empty($videoFiles) || !empty($audioFiles);
+$mediaTotal = count($videoFiles) + count($audioFiles) + count($imageFiles) + count($otherContentFiles);
+
+$decodedSubject = loadSubjectJson($id);
+$jsonContent = $decodedSubject
+    ? json_encode($decodedSubject, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)
+    : '{"flashcards": [], "quiz": [], "glossary": [], "overview": []}';
 ?>
 <!DOCTYPE html>
 <html lang="cs">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($subjectDisplayName) ?> - Studium</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = { darkMode: 'class' };
-        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        }
-    </script>
-    <link rel="stylesheet" href="style.css?v=1">
-    <?= getAccentStyleTag($config) ?>
-    <style>
-        details > summary::-webkit-details-marker { display: none; }
-        /* Oprava 3D otáčení kartiček napříč prohlížeči (Firefox/Chrome/Safari) */
-        #flashcard-inner {
-            transform-style: preserve-3d;
-            -webkit-transform-style: preserve-3d;
-        }
-        .flashcard-front,
-        .flashcard-back {
-            backface-visibility: hidden !important;
-            -webkit-backface-visibility: hidden !important;
-        }
-        .flashcard-front {
-            transform: rotateY(0deg);
-            -webkit-transform: rotateY(0deg);
-        }
-        .flashcard-back {
-            transform: rotateY(180deg);
-            -webkit-transform: rotateY(180deg);
-            background: linear-gradient(var(--accent-light), var(--accent-light)), var(--card-bg) !important;
-        }
-    </style>
+    <title><?= htmlspecialchars($subjectDisplayName) ?> – <?= htmlspecialchars($config['app_title']) ?></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <?= renderThemeInitScript($config) ?>
 </head>
-<body class="font-sans min-h-screen">
+<body class="d-flex flex-column min-vh-100">
 
-    <nav class="app-header shadow-lg sticky top-0 z-50">
-        <div class="max-w-5xl mx-auto px-4">
-            <div class="flex flex-col md:flex-row md:items-center justify-between py-3 gap-3">
-                <div class="flex items-center justify-between w-full md:w-auto gap-3">
-                    <div class="font-bold text-lg md:text-xl tracking-tight flex items-center gap-2 min-w-0">
-                        <a href="index.php" class="truncate" title="Zpět na rozcestník">← <?= htmlspecialchars($subjectDisplayName) ?></a>
-                    </div>
-                    <button onclick="toggleDarkMode()" class="md:hidden px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition-colors shrink-0">
-                        <span class="theme-label">L</span>
-                    </button>
+    <header class="site-header sticky-top py-3">
+        <div class="container" style="max-width: 1000px;">
+            <div class="d-flex justify-content-between align-items-center gap-3">
+                <div class="min-w-0">
+                    <a href="index.php" class="small opacity-75 d-block">&larr; Zpět na rozcestník</a>
+                    <div class="site-title fs-5 text-truncate"><?= htmlspecialchars($subjectDisplayName) ?></div>
                 </div>
-                <div class="flex items-center gap-2 w-full md:w-auto">
-                    <div class="flex overflow-x-auto gap-2 pb-1 md:pb-0 md:flex-wrap custom-scrollbar flex-grow md:flex-grow-0">
-                        <button onclick="switchTab('flashcards')" id="tab-btn-flashcards" class="nav-tab-btn active-tab whitespace-nowrap">Kartičky (<span id="count-fc">0</span>)</button>
-                        <button onclick="switchTab('quiz')" id="tab-btn-quiz" class="nav-tab-btn whitespace-nowrap">Kvíz</button>
-                        <button onclick="switchTab('questions')" id="tab-btn-questions" class="nav-tab-btn whitespace-nowrap">Přehled</button>
-                        <button onclick="switchTab('glossary')" id="tab-btn-glossary" class="nav-tab-btn whitespace-nowrap">Slovník</button>
-                        <?php if ($hasMedia): ?>
-                            <button onclick="switchTab('media')" id="tab-btn-media" class="nav-tab-btn whitespace-nowrap">Média</button>
-                        <?php endif; ?>
-                        <button onclick="switchTab('materials')" id="tab-btn-materials" class="nav-tab-btn whitespace-nowrap">Materiály</button>
-                    </div>
-                    <button onclick="toggleDarkMode()" class="hidden md:inline-flex px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition-colors shrink-0" title="Přepnout tmavý (D) / světlý (L) režim">
-                        <span class="theme-label">L</span>
-                    </button>
-                </div>
+                <?= renderSettingsGearWidget() ?>
             </div>
         </div>
-    </nav>
+    </header>
 
-    <main class="max-w-5xl mx-auto px-4 py-8">
+    <main class="container py-4 flex-grow-1" style="max-width: 1000px;">
+
+        <nav class="study-tabs" role="tablist">
+            <button onclick="switchTab('flashcards')" id="tab-btn-flashcards" class="study-tab-btn active">Kartičky (<span id="count-fc">0</span>)</button>
+            <button onclick="switchTab('quiz')" id="tab-btn-quiz" class="study-tab-btn">Kvíz</button>
+            <button onclick="switchTab('questions')" id="tab-btn-questions" class="study-tab-btn">Přehled</button>
+            <button onclick="switchTab('glossary')" id="tab-btn-glossary" class="study-tab-btn">Slovník</button>
+            <button onclick="switchTab('media')" id="tab-btn-media" class="study-tab-btn">Média (<?= $mediaTotal ?>)</button>
+            <button onclick="switchTab('materials')" id="tab-btn-materials" class="study-tab-btn">Materiály</button>
+        </nav>
 
         <!-- KARTIČKY -->
-        <section id="flashcards" class="tab-content active">
-            <div class="text-center mb-8">
-                <h2 class="text-3xl font-bold section-title inline-block">Studijní kartičky</h2>
-                <br>
-                <button onclick="shuffleAndResetCards()" class="mt-3 px-5 py-2 btn-outline rounded-lg text-sm font-bold shadow-sm">
-                    Zamíchat kartičky
-                </button>
+        <section id="flashcards" class="tab-pane-box active">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <h1 class="section-heading mb-0 border-0 pb-0">Studijní kartičky</h1>
+                <button onclick="shuffleAndResetCards()" class="btn-subtle btn-sm">Zamíchat kartičky</button>
             </div>
-            <div class="flex flex-col items-center">
-                <div class="relative w-full max-w-2xl h-80 cursor-pointer perspective-1000 group" onclick="flipCard()">
-                    <div id="flashcard-inner" class="w-full h-full relative transform-style-3d transition-transform rounded-xl shadow-xl">
-                        <div class="absolute w-full h-full backface-hidden flashcard-front rounded-xl flex flex-col items-center justify-center p-8 text-center custom-scrollbar">
-                            <h3 id="card-question" class="text-xl md:text-2xl font-semibold leading-snug">Žádné kartičky v data.json</h3>
-                            <div class="absolute bottom-4 text-xs opacity-60 font-bold tracking-widest uppercase">Klikni pro otočení</div>
-                        </div>
-                        <div class="absolute w-full h-full backface-hidden rotate-y-180 flashcard-back rounded-xl flex flex-col items-center p-6 text-center overflow-y-auto custom-scrollbar">
-                            <div class="flex-grow flex flex-col justify-center w-full">
-                                <p class="text-xs font-black text-[color:var(--accent)] mb-4 uppercase tracking-widest border-b border-[color:var(--accent)] pb-2 w-full">Odpověď</p>
-                                <p id="card-answer" class="text-base md:text-lg leading-relaxed font-medium">-</p>
-                            </div>
-                        </div>
+
+            <div class="fc-stage mb-4" onclick="flipCard()">
+                <div id="flashcard-inner" class="fc-card">
+                    <div class="fc-face fc-front">
+                        <div class="mono-tag mb-2">OTÁZKA</div>
+                        <div id="card-question" class="fs-5 fw-semibold">Žádné kartičky v data.json</div>
+                        <div class="mono-tag mt-4 opacity-75">KLIKNI PRO OTOČENÍ</div>
+                    </div>
+                    <div class="fc-face fc-back">
+                        <div class="mono-tag accent-text fw-bold mb-2">ODPOVĚĎ</div>
+                        <div id="card-answer" class="fs-6">-</div>
                     </div>
                 </div>
-                <div class="flex items-center gap-8 mt-8">
-                    <button onclick="prevCard()" class="p-4 rounded-full app-card shadow-md hover:text-[color:var(--accent)] hover:scale-110 transition-all" aria-label="Předchozí">←</button>
-                    <span id="card-counter" class="font-bold text-xl app-card px-5 py-2 rounded-full shadow-sm min-w-[100px] text-center">0 / 0</span>
-                    <button onclick="nextCard()" class="p-4 rounded-full app-card shadow-md hover:text-[color:var(--accent)] hover:scale-110 transition-all" aria-label="Další">→</button>
-                </div>
+            </div>
+
+            <div class="d-flex justify-content-center align-items-center gap-3">
+                <button onclick="prevCard()" class="btn-subtle">&larr; Předchozí</button>
+                <span id="card-counter" class="mono-tag fw-bold">0 / 0</span>
+                <button onclick="nextCard()" class="btn-subtle">Další &rarr;</button>
             </div>
         </section>
 
         <!-- KVÍZ -->
-        <section id="quiz" class="tab-content">
-            <div class="text-center mb-8">
-                <h2 class="text-3xl font-bold section-title inline-block">Zkušební kvíz</h2>
-                <p class="opacity-75 mt-1">Nejprve zformuluj odpověď vlastními slovy, poté vyber správnou možnost.</p>
-            </div>
-            <div class="max-w-3xl mx-auto app-card p-6 md:p-8 rounded-xl shadow-xl" id="quiz-container">
+        <section id="quiz" class="tab-pane-box">
+            <div class="panel-box" style="max-width: 780px; margin: 0 auto;">
                 <div id="quiz-question-container">
-                    <div class="flex justify-between items-center mb-6 border-b border-[color:var(--border-col)] pb-4">
-                        <div class="flex flex-col gap-1">
-                            <span class="text-sm font-bold opacity-70 uppercase tracking-wider" id="quiz-progress">Otázka 0 z 0</span>
-                            <span class="text-xs font-bold opacity-60" id="quiz-topic">Téma</span>
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <div>
+                            <span class="mono-tag d-block" id="quiz-progress">Otázka 0 z 0</span>
+                            <span class="small muted-text" id="quiz-topic">Téma</span>
                         </div>
-                        <span class="text-sm font-bold app-card-alt px-4 py-1 rounded-full" id="quiz-score">Skóre: 0</span>
+                        <span class="mono-tag fw-bold" id="quiz-score">Skóre: 0</span>
                     </div>
-                    <h3 id="quiz-question" class="text-xl md:text-2xl font-bold mb-6 leading-snug">Kvíz neobsahuje žádná data.</h3>
-                    <div id="quiz-type-answer-container" class="mb-8 p-5 app-card-alt rounded-xl hidden">
-                        <label for="quiz-typed-answer" class="block text-sm font-bold mb-2">Tvá odpověď (vlastními slovy):</label>
-                        <textarea id="quiz-typed-answer" rows="3" class="w-full p-3 rounded-lg app-input shadow-inner" placeholder="Nejprve zkus odpovědět bez nápovědy..."></textarea>
-                        <button id="quiz-reveal-btn" onclick="revealOptions()" class="mt-4 w-full btn-secondary font-bold py-3 rounded-lg shadow-md">
-                            Zkontrolovat a zobrazit možnosti
-                        </button>
+
+                    <h2 id="quiz-question" class="h5 fw-bold mb-4">Kvíz neobsahuje žádná data.</h2>
+
+                    <div id="quiz-type-answer-container" class="note-box mb-4 d-none">
+                        <label for="quiz-typed-answer" class="small fw-bold d-block mb-2">Tvá odpověď (vlastními slovy):</label>
+                        <textarea id="quiz-typed-answer" rows="3" class="form-control app-input mb-3" placeholder="Nejprve zkus zformulovat odpověď bez nápovědy..."></textarea>
+                        <button id="quiz-reveal-btn" onclick="revealOptions()" class="btn-accent btn-sm">Zkontrolovat a zobrazit možnosti</button>
                     </div>
-                    <div id="quiz-options" class="space-y-4 hidden"></div>
-                    <div id="quiz-feedback" class="mt-6 p-4 rounded-lg hidden text-center shadow-inner"></div>
-                    <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="mt-8 w-full btn-primary font-bold py-4 rounded-lg hidden shadow-lg text-lg">Další</button>
+
+                    <div id="quiz-options" class="d-none"></div>
+                    <div id="quiz-feedback" class="quiz-feedback-box d-none"></div>
+                    <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="btn-accent mt-3 w-100 d-none">Další</button>
                 </div>
-                <div id="quiz-result-container" class="hidden text-center py-10">
-                    <h3 class="text-3xl font-black mb-4">Kvíz dokončen!</h3>
-                    <div class="app-card-alt rounded-xl p-8 mb-8 inline-block shadow-inner">
-                        <p class="text-lg opacity-75 mb-2">Tvé konečné skóre:</p>
-                        <p class="text-5xl font-black text-[color:var(--accent)]"><span id="final-score">0</span> <span class="text-3xl opacity-50 mx-2">/</span> <span id="total-questions" class="text-4xl">0</span></p>
-                    </div><br>
-                    <button onclick="restartQuiz()" class="btn-primary font-bold py-3.5 px-10 rounded-lg shadow-lg text-lg">Zkusit znovu</button>
+
+                <div id="quiz-result-container" class="d-none text-center py-4">
+                    <h2 class="h3 fw-bold mb-3">Kvíz dokončen!</h2>
+                    <div class="note-box d-inline-block px-5 py-3 mb-4">
+                        <div class="small muted-text">Tvé konečné skóre</div>
+                        <div class="fs-2 fw-bold accent-text"><span id="final-score">0</span> / <span id="total-questions">0</span></div>
+                    </div>
+                    <div>
+                        <button onclick="restartQuiz()" class="btn-accent">Zkusit znovu</button>
+                    </div>
                 </div>
             </div>
         </section>
 
         <!-- PŘEHLED OTÁZEK -->
-        <section id="questions" class="tab-content">
-            <div class="text-center mb-8">
-                <h2 class="text-3xl font-bold section-title inline-block">Přehled témat</h2>
-                <p class="opacity-75 mt-1">Sumarizace okruhů včetně odkazů do materiálů.</p>
-            </div>
-            <div class="max-w-4xl mx-auto" id="overview-container"></div>
+        <section id="questions" class="tab-pane-box">
+            <h2 class="section-heading">Přehled témat</h2>
+            <div id="overview-container"></div>
         </section>
 
         <!-- SLOVNÍK -->
-        <section id="glossary" class="tab-content">
-            <div class="text-center mb-8">
-                <h2 class="text-3xl font-bold section-title inline-block">Slovník pojmů</h2>
-            </div>
-            <div class="app-card rounded-xl shadow-md overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full text-sm text-left">
-                        <thead class="app-card-alt font-bold border-b border-[color:var(--border-col)]">
-                            <tr>
-                                <th class="px-4 py-3">Termín / Zkratka</th>
-                                <th class="px-4 py-3">Význam / Definice</th>
-                                <th class="px-4 py-3">Kontext</th>
-                                <th class="px-4 py-3">Původ</th>
-                            </tr>
-                        </thead>
-                        <tbody id="glossary-tbody" class="divide-y divide-[color:var(--border-col)]"></tbody>
-                    </table>
-                </div>
+        <section id="glossary" class="tab-pane-box">
+            <h2 class="section-heading">Slovník pojmů</h2>
+            <div class="table-responsive">
+                <table class="table app-table small">
+                    <thead>
+                        <tr>
+                            <th>Termín / Zkratka</th>
+                            <th>Význam / Definice</th>
+                            <th>Kontext</th>
+                            <th>Původ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="glossary-tbody"></tbody>
+                </table>
             </div>
         </section>
 
-        <!-- MÉDIA (zobrazí se jen pokud existují soubory) -->
-        <?php if ($hasMedia): ?>
-        <section id="media" class="tab-content">
-            <div class="text-center mb-8">
-                <h2 class="text-3xl font-bold section-title inline-block">Multimediální materiály</h2>
-            </div>
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-5xl mx-auto">
-                <?php if (!empty($videoFiles)): ?>
-                <div class="app-card p-6 rounded-xl shadow-md flex flex-col gap-4">
-                    <h3 class="text-xl font-bold">Video záznamy</h3>
-                    <?php foreach ($videoFiles as $vf): ?>
+        <!-- MULTIMÉDIA (ze složky <predmet>/content/) -->
+        <section id="media" class="tab-pane-box">
+            <h2 class="section-heading">Multimediální materiály (content/)</h2>
+
+            <?php if ($mediaTotal === 0): ?>
+                <div class="note-box small">
+                    <strong>Složka <code><?= htmlspecialchars($id) ?>/content/</code> zatím neobsahuje žádná média.</strong><br>
+                    <span class="muted-text">Stačí do ní nahrát video (<code>.mp4</code>, <code>.webm</code>), audio (<code>.mp3</code>, <code>.m4a</code>, <code>.wav</code>) nebo obrázky/schémata (<code>.png</code>, <code>.jpg</code>, <code>.webp</code>, <code>.svg</code>) a zobrazí se zde automaticky.</span>
+                </div>
+            <?php else: ?>
+                <div class="d-flex flex-column gap-4">
+                    <?php if (!empty($videoFiles)): ?>
                         <div>
-                            <p class="text-xs opacity-70 mb-1"><?= htmlspecialchars($vf) ?></p>
-                            <div class="aspect-video bg-black rounded-lg overflow-hidden border border-[color:var(--border-col)]">
-                                <video controls class="w-full h-full"><source src="<?= htmlspecialchars($id . '/' . $vf) ?>"></video>
+                            <div class="section-kicker">Video záznamy</div>
+                            <div class="row g-4">
+                                <?php foreach ($videoFiles as $vf): ?>
+                                    <div class="col-lg-6">
+                                        <div class="small fw-bold mb-1"><?= htmlspecialchars($vf) ?></div>
+                                        <div class="ratio ratio-16x9 bg-black">
+                                            <video controls preload="metadata">
+                                                <source src="<?= htmlspecialchars($id . '/content/' . rawurlencode($vf)) ?>">
+                                            </video>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
                         </div>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
-                <?php if (!empty($audioFiles)): ?>
-                <div class="app-card p-6 rounded-xl shadow-md flex flex-col gap-4">
-                    <h3 class="text-xl font-bold">Audio nahrávky</h3>
-                    <?php foreach ($audioFiles as $af): ?>
-                        <div class="app-card-alt p-4 rounded-lg">
-                            <p class="text-xs opacity-75 mb-2 font-medium"><?= htmlspecialchars($af) ?></p>
-                            <audio controls class="w-full"><source src="<?= htmlspecialchars($id . '/' . $af) ?>"></audio>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
-            </div>
-        </section>
-        <?php endif; ?>
+                    <?php endif; ?>
 
-        <!-- MATERIÁLY KE STAŽENÍ -->
-        <section id="materials" class="tab-content">
-            <div class="text-center mb-8">
-                <h2 class="text-3xl font-bold section-title inline-block">Studijní materiály</h2>
-            </div>
-            <div class="max-w-4xl mx-auto app-card p-6 rounded-xl shadow-md">
-                <div class="flex flex-wrap justify-between items-center gap-3 mb-6 pb-4 border-b border-[color:var(--border-col)]">
-                    <h3 class="text-xl font-bold">Seznam souborů (materialy/)</h3>
-                    <form method="POST" action="">
-                        <input type="hidden" name="download_zip" value="1">
-                        <button type="submit" class="btn-primary font-bold py-2 px-4 rounded-lg shadow-md text-sm">
-                            Stáhnout vše (ZIP)
-                        </button>
-                    </form>
+                    <?php if (!empty($audioFiles)): ?>
+                        <div>
+                            <div class="section-kicker">Audio nahrávky</div>
+                            <div class="row g-3">
+                                <?php foreach ($audioFiles as $af): ?>
+                                    <div class="col-md-6">
+                                        <div class="note-box">
+                                            <div class="small fw-bold mb-2"><?= htmlspecialchars($af) ?></div>
+                                            <audio controls preload="metadata" class="w-100">
+                                                <source src="<?= htmlspecialchars($id . '/content/' . rawurlencode($af)) ?>">
+                                            </audio>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($imageFiles)): ?>
+                        <div>
+                            <div class="section-kicker">Obrázky a schémata</div>
+                            <div class="row g-3">
+                                <?php foreach ($imageFiles as $img): ?>
+                                    <?php $imgUrl = htmlspecialchars($id . '/content/' . rawurlencode($img)); ?>
+                                    <div class="col-sm-6 col-lg-4">
+                                        <div class="note-box h-100 d-flex flex-column justify-content-between">
+                                            <a href="<?= $imgUrl ?>" target="_blank" title="Otevřít v plném rozlišení">
+                                                <img src="<?= $imgUrl ?>" alt="<?= htmlspecialchars($img) ?>" class="img-fluid mb-2" style="max-height: 220px; width: 100%; object-fit: contain;" loading="lazy">
+                                            </a>
+                                            <div class="small muted-text text-truncate"><?= htmlspecialchars($img) ?></div>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($otherContentFiles)): ?>
+                        <div>
+                            <div class="section-kicker">Ostatní soubory v content/</div>
+                            <div class="panel-box">
+                                <?php foreach ($otherContentFiles as $of): ?>
+                                    <a href="<?= htmlspecialchars($id . '/content/' . rawurlencode($of)) ?>" target="_blank" class="subject-link">
+                                        <span><?= htmlspecialchars($of) ?></span>
+                                        <span class="mono-tag">Otevřít &rarr;</span>
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
-                <ul class="divide-y divide-[color:var(--border-col)]">
-                    <?php
-                    if (is_dir($materialyDir)) {
-                        $files = array_diff(scandir($materialyDir), ['.', '..']);
-                        $hasFiles = false;
-                        foreach ($files as $file) {
-                            if (is_file($materialyDir . '/' . $file)) {
-                                $hasFiles = true;
-                                echo '<li class="py-3.5 flex justify-between items-center gap-3 hover:bg-black/5 dark:hover:bg-white/5 px-2 rounded-lg transition-colors">';
-                                echo '<span class="font-medium truncate">' . htmlspecialchars($file) . '</span>';
-                                echo '<a href="' . htmlspecialchars($id . '/materialy/' . $file) . '" target="_blank" class="text-[color:var(--accent)] font-bold text-sm px-3 py-1 btn-outline rounded-md whitespace-nowrap">Otevřít</a>';
-                                echo '</li>';
-                            }
+            <?php endif; ?>
+        </section>
+
+        <!-- MATERIÁLY (ze složky <predmet>/materialy/) -->
+        <section id="materials" class="tab-pane-box">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h2 class="section-heading mb-0 border-0 pb-0">Studijní materiály (materialy/)</h2>
+                <form method="POST" action="">
+                    <input type="hidden" name="download_zip" value="1">
+                    <button type="submit" class="btn-accent btn-sm">Stáhnout vše (ZIP)</button>
+                </form>
+            </div>
+            <div class="panel-box">
+                <?php
+                if (is_dir($materialyDir)) {
+                    $files = array_diff(scandir($materialyDir), ['.', '..', '.gitkeep']);
+                    $hasFiles = false;
+                    foreach ($files as $file) {
+                        if (is_file($materialyDir . '/' . $file)) {
+                            $hasFiles = true;
+                            echo '<a href="' . htmlspecialchars($id . '/materialy/' . rawurlencode($file)) . '" target="_blank" class="subject-link">';
+                            echo '<span>' . htmlspecialchars($file) . '</span>';
+                            echo '<span class="mono-tag">Otevřít &rarr;</span>';
+                            echo '</a>';
                         }
-                        if (!$hasFiles) {
-                            echo '<li class="py-4 text-center opacity-60 italic">Složka materialy/ je prázdná.</li>';
-                        }
-                    } else {
-                        echo '<li class="py-4 text-center opacity-60 italic">Složka materialy/ neexistuje.</li>';
                     }
-                    ?>
-                </ul>
+                    if (!$hasFiles) {
+                        echo '<p class="small muted-text mb-0">Složka materialy/ je prázdná.</p>';
+                    }
+                } else {
+                    echo '<p class="small muted-text mb-0">Složka materialy/ pro tento předmět neexistuje.</p>';
+                }
+                ?>
             </div>
         </section>
 
     </main>
 
-    <script>
-        function updateThemeLabel() {
-            const isDark = document.documentElement.classList.contains('dark');
-            document.querySelectorAll('.theme-label').forEach(el => el.innerText = isDark ? 'D' : 'L');
-        }
-        function toggleDarkMode() {
-            document.documentElement.classList.toggle('dark');
-            localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-            updateThemeLabel();
-        }
-        window.addEventListener('storage', (e) => {
-            if (e.key === 'theme') {
-                document.documentElement.classList.toggle('dark', e.newValue === 'dark');
-                updateThemeLabel();
-            }
-        });
-        updateThemeLabel();
+    <footer class="site-footer py-3 text-center">
+        <div class="container"><?= htmlspecialchars($config['footer_text'] ?: $config['app_title']) ?></div>
+    </footer>
 
-        <?php
-            $decodedSubject = loadSubjectJson($id);
-            $jsonContent = $decodedSubject
-                ? json_encode($decodedSubject, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)
-                : '{"flashcards": [], "quiz": [], "glossary": [], "overview": []}';
-        ?>
+    <script src="theme.js?v=2"></script>
+    <script>
         const subjectData = <?= $jsonContent ?>;
         const flashcardsDataPool = subjectData.flashcards || [];
         const rawJsonData = subjectData.quiz || [];
@@ -382,15 +374,15 @@ $hasMedia = !empty($videoFiles) || !empty($audioFiles);
             const tbody = document.getElementById('glossary-tbody');
             const glossaryData = subjectData.glossary || [];
             if (glossaryData.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 opacity-60">Slovník neobsahuje žádná data.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center muted-text py-3">Slovník neobsahuje žádná data.</td></tr>';
                 return;
             }
             tbody.innerHTML = glossaryData.map(item => `
-                <tr class="hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
-                    <td class="px-4 py-4 font-bold">${item.term || ''}</td>
-                    <td class="px-4 py-4 opacity-90">${item.definition || ''}</td>
-                    <td class="px-4 py-4 opacity-70 text-sm">${item.context || ''}</td>
-                    <td class="px-4 py-4 opacity-60 text-sm font-mono">${item.origin || ''}</td>
+                <tr>
+                    <td><strong>${item.term || ''}</strong></td>
+                    <td>${item.definition || ''}</td>
+                    <td class="muted-text">${item.context || ''}</td>
+                    <td class="mono-tag">${item.origin || ''}</td>
                 </tr>`).join('');
         }
 
@@ -398,7 +390,7 @@ $hasMedia = !empty($videoFiles) || !empty($audioFiles);
             const container = document.getElementById('overview-container');
             const overviewData = subjectData.overview || [];
             if (overviewData.length === 0) {
-                container.innerHTML = '<div class="text-center p-8 app-card rounded-xl"><p class="opacity-60">Přehled témat neobsahuje žádná data.</p></div>';
+                container.innerHTML = '<div class="note-box small muted-text">Přehled témat neobsahuje žádná data.</div>';
                 return;
             }
             container.innerHTML = overviewData.map(item => {
@@ -409,28 +401,26 @@ $hasMedia = !empty($videoFiles) || !empty($audioFiles);
                     const path = `<?= htmlspecialchars($id) ?>/materialy/${item.reference_file}`;
                     if (baseFile.endsWith('.pdf')) {
                         mediaHtml = `
-                            <div class="mt-5">
-                                <iframe src="${path}" class="w-full h-[600px] border border-[color:var(--border-col)] rounded-lg shadow-inner bg-white" loading="lazy"></iframe>
-                                <div class="mt-2 text-right">
-                                    <a href="${path}" target="_blank" class="text-xs text-[color:var(--accent)] font-bold hover:underline">Otevřít PDF na nové kartě (${item.reference_file})</a>
+                            <div class="mt-3">
+                                <iframe src="${path}" class="w-100 bg-white border" style="height: 580px;" loading="lazy"></iframe>
+                                <div class="text-end mt-1">
+                                    <a href="${path}" target="_blank" class="small accent-text fw-bold">Otevřít PDF na nové kartě (${item.reference_file})</a>
                                 </div>
                             </div>`;
-                    } else if (baseFile.match(/\.(jpeg|jpg|png|gif|webp)$/i)) {
-                        mediaHtml = `<div class="mt-5"><img src="${path}" alt="Náhled výňatku" class="max-w-full h-auto rounded-lg border border-[color:var(--border-col)] mx-auto"></div>`;
+                    } else if (baseFile.match(/\.(jpeg|jpg|png|gif|webp|svg)$/i)) {
+                        mediaHtml = `<div class="mt-3 text-center"><img src="${path}" alt="Náhled výňatku" class="img-fluid border"></div>`;
                     } else {
-                        mediaHtml = `<div class="mt-5 p-4 app-card-alt rounded"><a href="${path}" target="_blank" class="text-[color:var(--accent)] font-bold hover:underline">Otevřít soubor: ${item.reference_file}</a></div>`;
+                        mediaHtml = `<div class="mt-3 note-box"><a href="${path}" target="_blank" class="accent-text fw-bold">Otevřít soubor: ${item.reference_file}</a></div>`;
                     }
                 }
                 return `
-                    <details class="app-card rounded-xl shadow-sm mb-4 overflow-hidden group">
-                        <summary class="font-bold text-lg p-5 cursor-pointer app-card-alt hover:opacity-90 list-none flex justify-between items-center">
+                    <details class="overview-item">
+                        <summary>
                             <span>${item.topic || 'Téma'}</span>
-                            <svg class="w-5 h-5 opacity-60 group-open:rotate-180 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            <span class="mono-tag">[+/-]</span>
                         </summary>
-                        <div class="p-6 border-t border-[color:var(--border-col)] opacity-90 leading-relaxed text-base">
-                            <p class="whitespace-pre-wrap">${item.summary || ''}</p>
-                            ${mediaHtml}
-                        </div>
+                        <div class="pt-3 small" style="white-space: pre-wrap;">${item.summary || ''}</div>
+                        ${mediaHtml}
                     </details>`;
             }).join('');
         }
@@ -448,10 +438,10 @@ $hasMedia = !empty($videoFiles) || !empty($audioFiles);
         }
 
         function switchTab(tabId) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.nav-tab-btn').forEach(el => el.classList.remove('active-tab'));
+            document.querySelectorAll('.tab-pane-box').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.study-tab-btn').forEach(el => el.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
-            document.getElementById(`tab-btn-${tabId}`).classList.add('active-tab');
+            document.getElementById('tab-btn-' + tabId).classList.add('active');
         }
 
         function shuffleAndResetCards() {
@@ -459,22 +449,21 @@ $hasMedia = !empty($videoFiles) || !empty($audioFiles);
             currentFlashcards = shuffleArray(flashcardsDataPool);
             currentCardIndex = 0;
             isCardFlipped = false;
-            document.getElementById('count-fc').innerText = currentFlashcards.length;
+            document.getElementById('count-fc').textContent = currentFlashcards.length;
             renderCard();
         }
         function renderCard() {
             if (currentFlashcards.length === 0) return;
             const card = currentFlashcards[currentCardIndex];
-            document.getElementById('card-question').innerText = card.q;
-            document.getElementById('card-answer').innerText = card.a;
-            document.getElementById('card-counter').innerText = `${currentCardIndex + 1} / ${currentFlashcards.length}`;
+            document.getElementById('card-question').textContent = card.q;
+            document.getElementById('card-answer').textContent = card.a;
+            document.getElementById('card-counter').textContent = `${currentCardIndex + 1} / ${currentFlashcards.length}`;
             const inner = document.getElementById('flashcard-inner');
-            if (isCardFlipped) { inner.classList.remove('rotate-y-180'); isCardFlipped = false; }
+            if (isCardFlipped) { inner.classList.remove('flipped'); isCardFlipped = false; }
         }
         function flipCard() {
             if (currentFlashcards.length === 0) return;
-            const inner = document.getElementById('flashcard-inner');
-            inner.classList.toggle('rotate-y-180');
+            document.getElementById('flashcard-inner').classList.toggle('flipped');
             isCardFlipped = !isCardFlipped;
         }
         function nextCard() { if (currentFlashcards.length) { currentCardIndex = (currentCardIndex + 1) % currentFlashcards.length; renderCard(); } }
@@ -484,43 +473,48 @@ $hasMedia = !empty($videoFiles) || !empty($audioFiles);
             if (allQuizSuites.length === 0) return;
             currentSuiteIndex = 0; currentStepIndex = 0; quizScore = 0; currentSuiteCorrect = true;
             currentQuizData = shuffleArray(allQuizSuites).slice(0, Math.min(5, allQuizSuites.length));
-            document.getElementById('quiz-result-container').classList.add('hidden');
-            document.getElementById('quiz-question-container').classList.remove('hidden');
+            document.getElementById('quiz-result-container').classList.add('d-none');
+            document.getElementById('quiz-question-container').classList.remove('d-none');
             renderQuiz();
         }
         function revealOptions() {
-            if (!document.getElementById('quiz-typed-answer').value.trim()) return alert("Zkus nejprve zformulovat vlastní odpověď.");
+            if (!document.getElementById('quiz-typed-answer').value.trim()) {
+                return alert("Zkus nejprve zformulovat vlastní odpověď.");
+            }
             document.getElementById('quiz-typed-answer').disabled = true;
-            document.getElementById('quiz-reveal-btn').classList.add('hidden');
-            document.getElementById('quiz-options').classList.remove('hidden');
+            document.getElementById('quiz-reveal-btn').classList.add('d-none');
+            document.getElementById('quiz-options').classList.remove('d-none');
         }
         function renderQuiz() {
             if (currentQuizData.length === 0) return;
             const suite = currentQuizData[currentSuiteIndex];
             const step = suite.steps[currentStepIndex];
-            document.getElementById('quiz-type-answer-container').classList.remove('hidden');
+
+            document.getElementById('quiz-type-answer-container').classList.remove('d-none');
             document.getElementById('quiz-typed-answer').value = '';
             document.getElementById('quiz-typed-answer').disabled = false;
-            document.getElementById('quiz-reveal-btn').classList.remove('hidden');
-            document.getElementById('quiz-options').classList.add('hidden');
-            document.getElementById('quiz-question').innerText = step.question;
-            document.getElementById('quiz-progress').innerText = `Otázka ${currentSuiteIndex + 1} z ${currentQuizData.length}`;
-            document.getElementById('quiz-topic').innerText = `${suite.displayTopic} (${step.type})`;
-            document.getElementById('quiz-score').innerText = `Skóre: ${quizScore}`;
+            document.getElementById('quiz-reveal-btn').classList.remove('d-none');
+            document.getElementById('quiz-options').classList.add('d-none');
+
+            document.getElementById('quiz-question').textContent = step.question;
+            document.getElementById('quiz-progress').textContent = `Otázka ${currentSuiteIndex + 1} z ${currentQuizData.length}`;
+            document.getElementById('quiz-topic').textContent = `${suite.displayTopic} (${step.type})`;
+            document.getElementById('quiz-score').textContent = `Skóre: ${quizScore}`;
 
             const optionsContainer = document.getElementById('quiz-options');
             optionsContainer.innerHTML = '';
             const shuffledOptions = shuffleArray(step.options.map((opt, i) => ({ text: opt, originalIndex: i })));
             shuffledOptions.forEach(optObj => {
                 const btn = document.createElement('button');
-                btn.className = 'w-full text-left p-4 rounded-lg quiz-option font-medium';
-                btn.innerText = optObj.text;
+                btn.className = 'quiz-opt-btn';
+                btn.textContent = optObj.text;
                 btn.onclick = () => selectQuizAnswer(optObj.originalIndex, step.correct, shuffledOptions);
                 optionsContainer.appendChild(btn);
             });
-            const feedback = document.getElementById('quiz-feedback');
-            feedback.className = 'mt-6 p-4 rounded-lg hidden text-center font-bold';
-            document.getElementById('quiz-next-btn').classList.add('hidden');
+
+            const fb = document.getElementById('quiz-feedback');
+            fb.className = 'quiz-feedback-box d-none';
+            document.getElementById('quiz-next-btn').classList.add('d-none');
             hasAnsweredCurrent = false;
         }
         function selectQuizAnswer(selIdx, corIdx, opts) {
@@ -528,51 +522,59 @@ $hasMedia = !empty($videoFiles) || !empty($audioFiles);
             hasAnsweredCurrent = true;
             const isCorrect = selIdx === corIdx;
             if (!isCorrect) currentSuiteCorrect = false;
+
             const buttons = document.getElementById('quiz-options').children;
             for (let i = 0; i < buttons.length; i++) {
                 buttons[i].disabled = true;
-                buttons[i].classList.remove('quiz-option');
-                if (opts[i].originalIndex === corIdx) buttons[i].classList.add('quiz-correct');
-                else if (opts[i].originalIndex === selIdx && !isCorrect) buttons[i].classList.add('quiz-incorrect');
-                else buttons[i].classList.add('opacity-50', 'app-card-alt');
+                if (opts[i].originalIndex === corIdx) buttons[i].classList.add('is-correct');
+                else if (opts[i].originalIndex === selIdx && !isCorrect) buttons[i].classList.add('is-wrong');
+                else buttons[i].style.opacity = '0.55';
             }
+
             const suite = currentQuizData[currentSuiteIndex];
             const isLast = currentStepIndex === suite.steps.length - 1;
-            const feedback = document.getElementById('quiz-feedback');
-            feedback.classList.remove('hidden');
-            let extra = `<div class="mt-3 text-sm text-left font-normal border-t border-current/20 pt-2"><strong>Zdroj:</strong> ${suite.steps[currentStepIndex].zdroj}</div>`;
+            const fb = document.getElementById('quiz-feedback');
+            fb.classList.remove('d-none');
+            fb.classList.add(isCorrect ? 'is-correct' : 'is-wrong');
+
+            let extra = `<div class="small mt-2 pt-2 border-top"><strong>Zdroj:</strong> ${suite.steps[currentStepIndex].zdroj}</div>`;
             if (isLast && (suite.navazujici_otazky || suite.navaznost_predmety)) {
-                extra += `<div class="mt-2 text-sm text-left font-normal">${suite.navazujici_otazky ? `<strong>Další dotazy:</strong> ${suite.navazujici_otazky}<br>` : ''}${suite.navaznost_predmety ? `<strong>Souvislosti:</strong> ${suite.navaznost_predmety}` : ''}</div>`;
+                extra += `<div class="small mt-1">${suite.navazujici_otazky ? `<strong>Další dotazy:</strong> ${suite.navazujici_otazky}<br>` : ''}${suite.navaznost_predmety ? `<strong>Souvislosti:</strong> ${suite.navaznost_predmety}` : ''}</div>`;
             }
-            feedback.classList.add(isCorrect ? 'quiz-feedback-correct' : 'quiz-feedback-incorrect');
-            feedback.innerHTML = (isCorrect ? (isLast ? 'Správně! Okruh zvládnut.' : 'Správně! Pokračujeme doplňující otázkou.') : 'Špatně. Správná odpověď je zvýrazněna zeleně.') + extra;
+            fb.innerHTML = (isCorrect ? (isLast ? '<strong>Výborně!</strong> Okruh zvládnut.' : '<strong>Správně!</strong> Pokračujeme doplňující otázkou.') : '<strong>Špatně.</strong> Správná odpověď je zvýrazněna zeleně.') + extra;
+
             const nextBtn = document.getElementById('quiz-next-btn');
-            nextBtn.innerText = !isLast ? 'Další doplňující otázka ->' : (currentSuiteIndex === currentQuizData.length - 1 ? 'Zobrazit výsledky' : 'Další okruh ->');
-            nextBtn.classList.remove('hidden');
+            nextBtn.textContent = !isLast ? 'Další doplňující otázka ->' : (currentSuiteIndex === currentQuizData.length - 1 ? 'Zobrazit výsledky' : 'Další okruh ->');
+            nextBtn.classList.remove('d-none');
         }
         function nextQuizQuestion() {
             const suite = currentQuizData[currentSuiteIndex];
             if (currentStepIndex < suite.steps.length - 1) {
-                currentStepIndex++; renderQuiz();
+                currentStepIndex++;
+                renderQuiz();
             } else {
                 if (currentSuiteCorrect) quizScore++;
-                currentSuiteIndex++; currentStepIndex = 0; currentSuiteCorrect = true;
+                currentSuiteIndex++;
+                currentStepIndex = 0;
+                currentSuiteCorrect = true;
                 if (currentSuiteIndex >= currentQuizData.length) {
-                    document.getElementById('quiz-question-container').classList.add('hidden');
-                    document.getElementById('quiz-result-container').classList.remove('hidden');
-                    document.getElementById('final-score').innerText = quizScore;
-                    document.getElementById('total-questions').innerText = currentQuizData.length;
-                } else renderQuiz();
+                    document.getElementById('quiz-question-container').classList.add('d-none');
+                    document.getElementById('quiz-result-container').classList.remove('d-none');
+                    document.getElementById('final-score').textContent = quizScore;
+                    document.getElementById('total-questions').textContent = currentQuizData.length;
+                } else {
+                    renderQuiz();
+                }
             }
         }
 
-        window.onload = function() {
+        window.addEventListener('load', function() {
             prepareQuizData();
             renderGlossary();
             renderOverview();
             if (flashcardsDataPool.length > 0) shuffleAndResetCards();
             if (allQuizSuites.length > 0) restartQuiz();
-        };
+        });
     </script>
 </body>
 </html>

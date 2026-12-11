@@ -1,94 +1,68 @@
-Portable Study & AI Exam Simulator
+# ExamKit – Portable Study Portal & AI Exam Simulator
 
-A lightweight, portable PHP web application for preparing for any exam, test, or oral defense—no database required. It includes 3D flashcards, active-recall quizzes, topic overviews with embedded PDF previews, a glossary, a study material repository (with one-click ZIP export), a synced Dark/Light mode (D/L), and an interactive AI oral exam simulator with voice dictation.
+A lightweight, portable, zero-database PHP web application for preparing for any exam, test, or oral defense. Includes 3D flashcards, active-recall quizzes, topic overviews with direct `#page=X` PDF previews, glossaries, a dedicated multimedia gallery (`content/`), material downloads (with ZIP export), switchable UI themes, Dark/Light mode, accent color customization, and an AI oral exam simulator powered by Google Gemini.
 
-1. Server Requirements
+---
 
-PHP 8.0+ with the curl (Gemini API communication) and zip (bulk material download) extensions enabled.
+## 1. Requirements
+- **PHP 8.0+** with `curl` (Gemini API) and `zip` (ZIP export) extensions enabled.
+- Any web server (Apache, Nginx, shared hosting, or local `php -S localhost:8000`).
+- **No database required** – everything runs on JSON files and PHP sessions.
 
-Any web server (Apache, Nginx, shared hosting, or local php -S localhost:8000).
+---
 
-Zero database – everything runs purely on files (JSON + PHP Sessions).
+## 2. Folder Structure
 
-2. Folder Structure
-
+```text
 /your-project/
-├── index.php                # Subject dashboard & entry point to AI simulation
-├── predmet.php              # Study hub (flashcards, quiz, overview, glossary, media, materials)
-├── simulace.php             # AI oral exam (chat, timer, side-panel iframe help, voice dictation)
-├── hodnoceni.php            # Backend bridge for Gemini API (Socratic questioning)
-├── config_loader.php        # Shared config loader & automatic folder discovery
-├── style.css                # Styling including Light/Dark mode
-├── config.json              # PUBLIC configuration (title, colors, subject list, limits)
-├── api_config.php           # SECRET file with your Gemini API key (do not commit to Git!)
-└── ukazkovy_predmet/        # Any subject folder (folder name = subject ID)
-    ├── data.json            # Subject data (flashcards, quiz, overview, glossary, oral_exam)
-    ├── (optional .mp4/.mp3) # Video/audio files are auto-detected
-    └── materialy/           # PDF scripts, slides, and images for download & iframe preview
+├── index.php                  # Subject hub & AI simulator entry
+├── predmet.php                # Study workspace (flashcards, quiz, overview, glossary, media, materials)
+├── simulace.php               # AI oral exam simulator (chat, timer, side-panel iframe help, dictation)
+├── hodnoceni.php              # Gemini API backend (rubric-driven Socratic questioning)
+├── config_loader.php          # Config loader, auto-discovery & shared settings UI
+├── theme.js                   # Theme, Dark/Light switch & accent color manager (localStorage synced)
+├── themes/
+│   ├── academic.css           # Clean academic/documentation theme (zero animations)
+│   ├── editorial.css          # Warm borderless editorial theme (subtle animations)
+│   └── retro2005.css          # Authentic 2005 web theme (780px box, Verdana, IRC chat)
+├── config.json                # Public configuration (title, default theme, accent color, subjects)
+├── api_config.example.php     # Template for API key (rename to api_config.php)
+├── api_config.php             # Secret Gemini API key (ignored by .gitignore)
+├── .gitignore                 # Prevents committing api_config.php
+└── ukazkovy_predmet/          # Any subject folder (folder name = subject ID)
+    ├── data.json              # Subject content (flashcards, quiz, overview, glossary, oral_exam)
+    ├── content/               # Multimedia files (.mp4, .webm, .mp3, .m4a, .wav, .png, .jpg, .svg)
+    └── materialy/             # Study PDFs & attachments (ZIP download + #page=X previews)
+```
 
+---
 
-3. Quick Setup (3 Steps)
+## 3. Quick Setup
 
-Step 1: Set Your API Key
+1. **Add your Gemini API key:** Open `api_config.php` (or copy `api_config.example.php` to `api_config.php`) and set your key from [Google AI Studio](https://aistudio.google.com/):
+   ```php
+   define('GEMINI_API_KEY', 'YOUR_ACTUAL_API_KEY');
+   ```
+2. **Customize `config.json`:** Set `app_title`, `exam_context` (passed to the AI examiner), `default_style` (`"academic"`, `"editorial"`, or `"retro2005"`), `accent_color`, and your `groups`/`subjects`.
+   - Leave `"groups": []` to **auto-discover** all subfolders containing `data.json`.
+   - In **single-subject mode** (only 1 subject present), *Random Simulation* automatically draws up to `max_topics` distinct topics from that subject.
+3. **Add subjects & files:**
+   - Create a subfolder (e.g. `biology_1/`).
+   - Put `data.json` inside it.
+   - Put PDFs/notes into `biology_1/materialy/` (referenced in `overview` via `"reference_file": "slides.pdf#page=12"`).
+   - Put videos, audio recordings, or diagrams into `biology_1/content/` – they appear automatically in the **Média** tab.
 
-Open api_config.php and insert your free API key from Google AI Studio:
+---
 
-define('GEMINI_API_KEY', 'YOUR_ACTUAL_API_KEY');
+## 4. UI Customization (Gear Menu)
+Every page features a gear icon pinned to the right edge of the header with:
+- **Theme selector:** Switch between *Akademický*, *Editoriální*, and *Rok 2005*.
+- **Dark Mode toggle switch:** Smooth toggle synced across browser tabs and the simulator's side-panel `<iframe>`.
+- **Accent color picker:** 5 curated presets, a custom color picker, and a *Reset* button back to `config.json`.
 
+All user preferences are stored locally in `localStorage` so users never overwrite each other's settings.
 
-Security Note: Never place your API key inside config.json, as .json files can be read directly in a browser. Make sure api_config.php is listed in your .gitignore.
+---
 
-Step 2: Customize config.json
-
-Edit the application title, exam context (passed to the AI examiner), accent color, and subject list:
-
-exam_context: E.g., "a written and oral exam in Macroeconomics" or "a final defense in Computer Science".
-
-groups: Organizes subjects into categories/pillars. If you leave "groups": [] empty, the system will automatically detect all subfolders containing a data.json file.
-
-Single-Subject Mode: If you only include one subject folder, the Random Simulation in simulace.php automatically draws up to max_topics (default 3) different topics from that single subject.
-
-Step 3: Add Subjects & Materials
-
-Create a new subfolder (e.g., biology_1 – avoid spaces and special characters).
-
-Inside it, create a materialy/ subfolder and upload your PDF scripts or images.
-
-Generate a data.json file (see the prompt templates below) and save it to biology_1/data.json.
-
-Register the subject in config.json (or leave groups: [] for auto-discovery).
-
-4. Prompt Templates for Generating data.json (e.g., in NotebookLM)
-
-A) Core Study Data (flashcards, glossary, overview, quiz)
-
-From the uploaded sources, generate a clean, valid JSON (awithout Markdown code fences) with 4 top-level keys: flashcards (array of {"q", "a"}), glossary (array of {"term", "definition", "context", "origin"}), overview (array of {"topic", "summary", "reference_file"}), and quiz (array of objects with qvestion, moznost1..moznost4, zdroj_hlavni, subq1, odpoved1sub1..odpoved4sub1, zdroj_sub1, and spravne_odpovedi: array of 1-based indices 1–4).
-For reference_file in overview, use exclusively the exact filename of an uploaded PDF source with a page anchor in the format filename.pdf#page=X (never invent .png image filenames).
-
-B) AI Oral Exam Rubric (oral_exam)
-
-Identify 5 core exam topics from the uploaded materials and generate a clean, valid JSON with a single top-level key "oral_exam". Each object in the array must contain:
-
-"topic": Topic title.
-
-"context_and_rubric": Evaluation guidelines for the AI examiner (what to expect for Mild, Standard, and High difficulty).
-
-"key_concepts": Array of 4–6 essential terms the student should cover.
-
-"practical_examples": Array of 1–2 real-world examples.
-
-"typical_questions": Array of 3 Socratic guiding/follow-up questions.
-
-5. Key Features
-
-Dark / Light Mode (D / L): The header toggle automatically syncs across all pages, including the side-panel help iframe.
-
-Voice Dictation: The microphone button in simulace.php uses the browser's Web Speech API (supported in Chrome and Edge; language is configured via language in config.json).
-
-Side-Panel Help & Countdown Timer: Optional toggles available before starting an AI simulation.
-
-Auto-Detected Media: Dropping any .mp4, .webm, .mp3, .m4a, or .wav file directly into a subject folder automatically enables the Media tab.
-
-License
-
-Distributed under the MIT License. See LICENSE for more information.
+## 5. License
+MIT License.
